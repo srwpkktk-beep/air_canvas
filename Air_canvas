@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Air Canvas</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0f;
+    color: #f0eee8;
+    font-family: 'Courier New', monospace;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #header {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(255,220,80,0.15);
+    z-index: 10;
+  }
+
+  #logo {
+    font-size: 1rem;
+    font-weight: bold;
+    letter-spacing: 0.15em;
+    color: #ffd84a;
+    text-transform: uppercase;
+  }
+
+  #subtitle {
+    font-size: 0.65rem;
+    color: #888;
+    letter-spacing: 0.08em;
+  }
+
+  #toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tool-btn {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #ccc;
+    font-family: 'Courier New', monospace;
+    font-size: 0.65rem;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .tool-btn:hover { background: rgba(255,220,80,0.15); border-color: #ffd84a; color: #ffd84a; }
+  .tool-btn.active { background: #ffd84a; color: #0a0a0f; border-color: #ffd84a; }
+
+  .color-dot {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  .color-dot:hover { transform: scale(1.25); }
+  .color-dot.selected { border-color: white; transform: scale(1.2); }
+
+  #brush-size {
+    -webkit-appearance: none;
+    width: 70px; height: 4px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  #brush-size::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #ffd84a;
+    cursor: pointer;
+  }
+
+  #main {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  #video {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    opacity: 0.55;
+  }
+
+  #canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    cursor: crosshair;
+  }
+
+  #overlay-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  #status {
+    position: absolute;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    color: rgba(255,220,80,0.7);
+    text-transform: uppercase;
+    background: rgba(0,0,0,0.6);
+    padding: 6px 16px;
+    border-radius: 20px;
+    border: 1px solid rgba(255,220,80,0.2);
+    pointer-events: none;
+  }
+
+  #finger-dot {
+    position: absolute;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #ffd84a;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 12px #ffd84a, 0 0 28px rgba(255,216,74,0.4);
+    display: none;
+    transition: background 0.1s;
+    z-index: 5;
+  }
+
+  #start-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,10,15,0.88);
+    z-index: 20;
+    gap: 12px;
+  }
+
+  #start-overlay h1 {
+    font-size: 2rem;
+    color: #ffd84a;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  #start-overlay p {
+    font-size: 0.75rem;
+    color: #888;
+    letter-spacing: 0.1em;
+    text-align: center;
+    max-width: 280px;
+    line-height: 1.8;
+  }
+  #start-btn {
+    margin-top: 10px;
+    padding: 12px 32px;
+    background: #ffd84a;
+    color: #0a0a0f;
+    font-family: 'Courier New', monospace;
+    font-size: 0.8rem;
+    font-weight: bold;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  #start-btn:hover { opacity: 0.85; }
+
+  #save-btn { background: rgba(255,220,80,0.12); border-color: rgba(255,220,80,0.4); color: #ffd84a; }
+  #save-btn:hover { background: #ffd84a; color: #0a0a0f; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <div id="logo">✦ Air Canvas</div>
+    <div id="subtitle">Touch thumb &amp; index to draw · separate to stop</div>
+  </div>
+  <div id="toolbar">
+    <button class="tool-btn active" id="btn-draw">Draw</button>
+    <button class="tool-btn" id="btn-erase">Erase</button>
+
+    <div class="color-dot selected" style="background:#ffd84a" data-color="#ffd84a"></div>
+    <div class="color-dot" style="background:#ff5e5e" data-color="#ff5e5e"></div>
+    <div class="color-dot" style="background:#5edfff" data-color="#5edfff"></div>
+    <div class="color-dot" style="background:#a3ff70" data-color="#a3ff70"></div>
+    <div class="color-dot" style="background:#d070ff" data-color="#d070ff"></div>
+    <div class="color-dot" style="background:#ffffff" data-color="#ffffff"></div>
+
+    <input type="range" id="brush-size" min="2" max="30" value="6">
+
+    <button class="tool-btn" id="btn-clear">Clear</button>
+    <button class="tool-btn" id="save-btn">Save PNG</button>
+  </div>
+</div>
+
+<div id="main">
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="canvas"></canvas>
+  <canvas id="overlay-canvas"></canvas>
+  <div id="finger-dot"></div>
+  <div id="status">Initializing camera…</div>
+</div>
+
+<div id="start-overlay">
+  <h1>Air Canvas</h1>
+  <p>Draw in the air using your index finger.<br>Pinch thumb &amp; index to draw, release to lift pen.</p>
+  <button id="start-btn">Enable Camera</button>
+</div>
+
+<script>
+// ── state ──────────────────────────────────────────────────────────────
+let drawMode = true;
+let currentColor = '#ffd84a';
+let brushSize = 6;
+let isDrawing = false;
+let lastX = null, lastY = null;
+let hands = null;
+let camera = null;
+let cameraActive = false;
+let mouseMode = false; // fallback: draw with mouse
+
+// ── elements ───────────────────────────────────────────────────────────
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const overlayCanvas = document.getElementById('overlay-canvas');
+const ctx = canvas.getContext('2d');
+const octx = overlayCanvas.getContext('2d');
+const fingerDot = document.getElementById('finger-dot');
+const statusEl = document.getElementById('status');
+const startOverlay = document.getElementById('start-overlay');
+
+// ── resize ─────────────────────────────────────────────────────────────
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  // preserve drawing
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  canvas.width = w; canvas.height = h;
+  overlayCanvas.width = w; overlayCanvas.height = h;
+  ctx.putImageData(img, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ── drawing ─────────────────────────────────────────────────────────────
+function drawLine(x0, y0, x1, y1) {
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.strokeStyle = drawMode ? currentColor : 'rgba(0,0,0,1)';
+  ctx.lineWidth = drawMode ? brushSize : brushSize * 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (!drawMode) {
+    ctx.globalCompositeOperation = 'destination-out';
+  } else {
+    ctx.globalCompositeOperation = 'source-over';
+    // neon glow
+    ctx.shadowColor = currentColor;
+    ctx.shadowBlur = brushSize * 1.8;
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function moveFinger(x, y, pinching) {
+  // mirror x since video is mirrored
+  const mx = canvas.width - x;
+
+  fingerDot.style.display = 'block';
+  fingerDot.style.left = mx + 'px';
+  fingerDot.style.top = y + 'px';
+  fingerDot.style.background = pinching ? currentColor : 'rgba(255,255,255,0.4)';
+
+  if (pinching) {
+    if (isDrawing && lastX !== null) {
+      drawLine(lastX, lastY, mx, y);
+    }
+    isDrawing = true;
+  } else {
+    isDrawing = false;
+  }
+  lastX = mx; lastY = y;
+}
+
+// ── mouse fallback ─────────────────────────────────────────────────────
+canvas.addEventListener('mousedown', e => { if (!mouseMode) return; isDrawing = true; lastX = e.offsetX; lastY = e.offsetY; });
+canvas.addEventListener('mousemove', e => {
+  if (!mouseMode) return;
+  fingerDot.style.display = 'block';
+  fingerDot.style.left = e.offsetX + 'px';
+  fingerDot.style.top = e.offsetY + 'px';
+  if (isDrawing && lastX !== null) drawLine(lastX, lastY, e.offsetX, e.offsetY);
+  lastX = e.offsetX; lastY = e.offsetY;
+});
+canvas.addEventListener('mouseup', () => { if (!mouseMode) return; isDrawing = false; });
+canvas.addEventListener('mouseleave', () => { isDrawing = false; fingerDot.style.display = 'none'; });
+
+// touch support
+canvas.addEventListener('touchstart', e => {
+  if (!mouseMode) return;
+  e.preventDefault();
+  const t = e.touches[0];
+  const r = canvas.getBoundingClientRect();
+  lastX = t.clientX - r.left; lastY = t.clientY - r.top;
+  isDrawing = true;
+}, {passive:false});
+canvas.addEventListener('touchmove', e => {
+  if (!mouseMode) return;
+  e.preventDefault();
+  const t = e.touches[0];
+  const r = canvas.getBoundingClientRect();
+  const x = t.clientX - r.left, y = t.clientY - r.top;
+  if (isDrawing && lastX !== null) drawLine(lastX, lastY, x, y);
+  lastX = x; lastY = y;
+}, {passive:false});
+canvas.addEventListener('touchend', () => { isDrawing = false; });
+
+// ── MediaPipe Hands ────────────────────────────────────────────────────
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve; s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+async function initHands() {
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js');
+    await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1640029074/camera_utils.js');
+    await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1620248257/drawing_utils.js');
+
+    hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${f}` });
+    hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.7, minTrackingConfidence: 0.6 });
+
+    hands.onResults(results => {
+      octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        const lm = results.multiHandLandmarks[0];
+        const indexTip = lm[8];
+        const thumbTip = lm[4];
+
+        const px = indexTip.x * canvas.width;
+        const py = indexTip.y * canvas.height;
+
+        // pinch distance
+        const dx = (indexTip.x - thumbTip.x) * canvas.width;
+        const dy = (indexTip.y - thumbTip.y) * canvas.height;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        const pinching = dist < 40;
+
+        moveFinger(px, py, pinching);
+        statusEl.textContent = pinching ? '✦ Drawing' : '○ Hover – pinch to draw';
+      } else {
+        isDrawing = false;
+        fingerDot.style.display = 'none';
+        statusEl.textContent = 'Show your hand to the camera';
+      }
+    });
+
+    camera = new Camera(video, {
+      onFrame: async () => { if (hands) await hands.send({ image: video }); },
+      width: 1280, height: 720
+    });
+    await camera.start();
+    cameraActive = true;
+    statusEl.textContent = 'Show your hand · pinch to draw';
+
+  } catch (err) {
+    console.warn('MediaPipe failed, falling back to mouse', err);
+    enableMouseFallback();
+  }
+}
+
+async function startCamera() {
+  startOverlay.style.display = 'none';
+  statusEl.textContent = 'Loading hand tracking…';
+
+  try {
+    // Try to get camera permission first
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    video.srcObject = stream;
+    await initHands();
+  } catch (err) {
+    console.warn('Camera denied or unavailable:', err);
+    enableMouseFallback();
+  }
+}
+
+function enableMouseFallback() {
+  mouseMode = true;
+  video.style.display = 'none';
+  statusEl.textContent = 'Mouse mode – click and drag to draw';
+}
+
+document.getElementById('start-btn').addEventListener('click', startCamera);
+
+// ── toolbar ────────────────────────────────────────────────────────────
+document.getElementById('btn-draw').addEventListener('click', () => {
+  drawMode = true;
+  document.getElementById('btn-draw').classList.add('active');
+  document.getElementById('btn-erase').classList.remove('active');
+});
+document.getElementById('btn-erase').addEventListener('click', () => {
+  drawMode = false;
+  document.getElementById('btn-erase').classList.add('active');
+  document.getElementById('btn-draw').classList.remove('active');
+});
+document.getElementById('btn-clear').addEventListener('click', () => {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+});
+document.getElementById('brush-size').addEventListener('input', e => {
+  brushSize = parseInt(e.target.value);
+});
+
+document.querySelectorAll('.color-dot').forEach(dot => {
+  dot.addEventListener('click', () => {
+    document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
+    dot.classList.add('selected');
+    currentColor = dot.dataset.color;
+    if (!drawMode) {
+      drawMode = true;
+      document.getElementById('btn-draw').classList.add('active');
+      document.getElementById('btn-erase').classList.remove('active');
+    }
+  });
+});
+
+document.getElementById('save-btn').addEventListener('click', () => {
+  // Merge video frame + drawing
+  const out = document.createElement('canvas');
+  out.width = canvas.width; out.height = canvas.height;
+  const oc = out.getContext('2d');
+  // draw video
+  if (cameraActive) { oc.globalAlpha = 0.55; oc.drawImage(video, 0, 0, out.width, out.height); oc.globalAlpha = 1; }
+  oc.drawImage(canvas, 0, 0);
+  const a = document.createElement('a');
+  a.href = out.toDataURL('image/png');
+  a.download = 'air-canvas.png';
+  a.click();
+});
+</script>
+</body>
+</html>
